@@ -14,6 +14,7 @@ require_relative "template"
 require_relative "progressbar"
 require_relative "database"
 require_relative "inventory"
+require_relative "domain_interval"
 require_relative "eventable"
 require_relative "html"
 require_relative "input"
@@ -728,6 +729,7 @@ class Downloader
     open_uri_options = make_open_uri_options("Cookie" => cookie, allow_redirections: :safe)
     sleep_for_download
     begin
+      DomainInterval.wait(toc_url)
       URI.open(toc_url, open_uri_options) do |toc_fp|
         if toc_fp.base_uri.to_s != toc_url
           # リダイレクトされた場合。
@@ -1143,7 +1145,7 @@ class Downloader
   def display_hint
     @stream.puts <<~HINT
       ヒント:
-      503 がでた場合はしばらくアクセスが規制される場合があります。
+      403 や 503 がでた場合はしばらくアクセスが規制される場合があります。
       設定を変更してサーバーに対する負荷を軽減させましょう。(下記参照)
       小説家になろう系列の場合、10分程度時間を置く必要があります。
       (メンテナンス等でも503になる場合があります。公式サイトを確認してください)
@@ -1153,6 +1155,9 @@ class Downloader
 
       # 1話ごとに入るウェイトを変更する(単位：秒)
       narou s download.interval=1.0
+
+      # サイトごとに、すべてのアクセスの間隔をあける(単位：秒)
+      narou s download.interval-by-domain=syosetu.org=30
 
       # 10話ごとに通常より長いウェイトを入れる
       narou s download.wait-steps=10
@@ -1171,13 +1176,14 @@ class Downloader
     cookie = @setting["cookie"] || ""
     begin
       open_uri_options = make_open_uri_options("Cookie" => cookie, allow_redirections: :safe)
+      DomainInterval.wait(url)
       URI.open(url, "r:#{@setting["encoding"]}", open_uri_options) do |fp|
         raw = Helper.pretreatment_source(fp.read, @setting["encoding"])
       end
     rescue OpenURI::HTTPError, Errno::ECONNRESET, Errno::ETIMEDOUT, Net::OpenTimeout, IO::TimeoutError => e
       case e.message
-      when /^503/
-        # 503 はアクセス規制やメンテ等でリトライしてもほぼ意味がないことが多いため一度で諦める
+      when /^(403|503)/
+        # 403・503 はアクセス規制やメンテ等でリトライしてもほぼ意味がないことが多いため一度で諦める
         @stream.error "server message: #{e.message}"
         display_hint
         raise SuspendDownload

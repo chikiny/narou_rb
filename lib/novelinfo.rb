@@ -7,6 +7,7 @@
 require "open-uri"
 require "time"
 require_relative "html"
+require_relative "domain_interval"
 
 class NovelInfo
   REFRESH_INTERVAL = 10 # キャッシュを捨てて再取得するまでの時間(s)
@@ -29,25 +30,24 @@ class NovelInfo
   def parse_novel_info
     info_url = @setting["novel_info_url"] or return nil
     result = @@novel_info_parameters[@setting["name"]][@ncode] ||= {}
-    need_reload = false
     unless result.empty?
       # WEB UI でプロセスが常駐している間に小説情報（タイトルやあらすじ等）が
       # 変更される場合があるので、一定時間過ぎたら再取得をする必要がある
       if Time.now < result["last_load_time"] + REFRESH_INTERVAL
         return result   # まだ一定時間過ぎていないのでキャッシュを返す
       end
-      need_reload = true
     end
     request_output_parameters = @of.split("-")
     info_source = ""
 
-    if @setting["novel_info_url"] == @setting["toc_url"] && @toc_source && !need_reload
+    if @setting["novel_info_url"] == @setting["toc_url"] && @toc_source
       # 目次ページのHTML（オプション）。目次と小説情報が同じページにある場合、
-      # 同じページを二度取得するのは非効率なので、使い回す
+      # 同じページを二度取得するのは非効率なので、使い回す（渡された目次は取得した直後なので、キャッシュが古くても取り直さない）
       info_source = @toc_source
     else
       cookie = @setting["cookie"] || ""
       open_uri_options = make_open_uri_options("Cookie" => cookie, allow_redirections: :safe)
+      DomainInterval.wait(info_url)
       URI.open(info_url, open_uri_options) do |fp|
         info_source = Helper.restore_entity(Helper.pretreatment_source(fp.read, @setting["encoding"]))
         raise Downloader::DownloaderNotFoundError if Downloader.detect_error_message(@setting, info_source)

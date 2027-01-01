@@ -6,6 +6,7 @@
 
 require_relative "../narou_logger"
 require_relative "../inventory"
+require_relative "../domain_interval"
 require_relative "../novelsetting"
 require_relative "../eventable"
 require_relative "update"
@@ -106,6 +107,13 @@ module Command
         casted_value = value
       else
         casted_value = Helper.string_cast_to_type(value, variable_definition[:type])
+      end
+      if name == "download.interval-by-domain"
+        begin
+          DomainInterval.parse(casted_value)
+        rescue ArgumentError => e
+          raise InvalidSelectValue, e.message
+        end
       end
       [scope, casted_value]
     end
@@ -459,6 +467,12 @@ module Command
         },
         "download.interval" => {
           type: :float, help: "各話DL時に指定秒数待機する。デフォルト#{Downloader::DEFAULT_INTERVAL_WAIT}秒",
+          tab: :detail
+        },
+        "download.interval-by-domain" => {
+          type: :string,
+          help: "サイトごとに、目次・本文・挿絵のすべてのアクセスの間を指定秒数以上あける\n" \
+                "      例：syosetu.org=30,ncode.syosetu.com=4",
           tab: :detail
         },
         "download.wait-steps" => {

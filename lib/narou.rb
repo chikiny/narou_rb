@@ -44,7 +44,7 @@ module Narou
     @@is_web = false
 
     def last_commit_year
-      2026
+      2027
     end
 
     def root_dir

@@ -5,6 +5,7 @@
 #
 
 require "open-uri"
+require_relative "domain_interval"
 
 #
 # 挿絵管理
@@ -55,6 +56,7 @@ class Illustration
     end
 
     url = transform_mitemin_url(url)
+    DomainInterval.wait(url)
     URI.open(url, make_open_uri_options(allow_redirections: :safe)) do |fp|
       content_type = fp.meta["content-type"]
       ext = MIME[content_type] or raise UnknownMIMEType, content_type

@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    narou (3.9.9)
+    narou (3.9.10)
       activesupport (>= 6.1, < 8.0)
       diff-lcs (~> 1.2, >= 1.2.5)
       erubi (~> 1.13)
